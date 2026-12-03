@@ -224,63 +224,71 @@
         padding: 10px;
       }
 
-      /* SPRITE */
+      /* SPRITE VIEWPORT + MOTION LAYER
+         The viewport clips the source image. The motion layer animates independently
+         from image positioning, so anchor alignment is never overwritten by CSS transforms. */
       .sprite-container {
         width: 300px;
         height: 300px;
         margin: 16px auto 8px;
         overflow: hidden;
         position: relative;
-        display: flex;
-        justify-content: center;
-        align-items: center;
         user-select: none;
         -webkit-user-select: none;
         touch-action: manipulation;
         background: transparent;
       }
 
+      .sprite-motion {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        transform: translateY(0);
+        will-change: transform;
+      }
+
       #sprite {
         position: absolute;
+        display: block;
         max-width: none;
         max-height: none;
         width: auto;
         height: auto;
         cursor: pointer;
+        pointer-events: auto;
         user-select: none;
         -webkit-user-drag: none;
-        transform-origin: 50% 50%;
+        transform: none;
+        transform-origin: 0 0;
       }
 
-      #sprite.jumping {
+      .sprite-motion.jumping {
         animation: spriteJump 0.45s ease-out 1;
       }
 
-      #sprite.reverse-jumping {
+      .sprite-motion.reverse-jumping {
         animation: spriteReverseJump 0.45s ease-out 1;
       }
 
       @keyframes spriteJump {
-        0% {
-          transform: translate(var(--crop-x, 0), var(--crop-y, 0));
+        0%,
+        100% {
+          transform: translateY(0);
         }
         35% {
-          transform: translate(var(--crop-x, 0), calc(var(--crop-y, 0) - 24px));
-        }
-        100% {
-          transform: translate(var(--crop-x, 0), var(--crop-y, 0));
+          transform: translateY(-24px);
         }
       }
 
       @keyframes spriteReverseJump {
-        0% {
-          transform: translate(var(--crop-x, 0), var(--crop-y, 0));
+        0%,
+        100% {
+          transform: translateY(0);
         }
         35% {
-          transform: translate(var(--crop-x, 0), calc(var(--crop-y, 0) + 24px));
-        }
-        100% {
-          transform: translate(var(--crop-x, 0), var(--crop-y, 0));
+          transform: translateY(24px);
         }
       }
 
@@ -481,19 +489,24 @@
 
   <body>
     <div class="container">
-      <h2>Random Ui noise player</h2>
-      <p class="description">Plays a random Ui noise, at random intervals.</p>
+      <h2>Random Ui noise Player</h2>
 
       <div class="player-layout">
         <div class="left-column">
+          <p class="description">
+            Plays a random Ui noise, at random intervals.
+          </p>
+
           <!-- SPRITE -->
           <div class="sprite-container">
-            <img
-              id="sprite"
-              src="https://static.wikitide.net/bluearchivewiki/d/dc/Ui_00.png"
-              alt="Character sprite"
-              draggable="false"
-            />
+            <div class="sprite-motion" id="spriteMotion">
+              <img
+                id="sprite"
+                src="https://static.wikitide.net/bluearchivewiki/d/dc/Ui_00.png"
+                alt="Character sprite"
+                draggable="false"
+              />
+            </div>
           </div>
 
           <!-- SETTINGS -->
@@ -630,33 +643,50 @@
         //"https://static.wikitide.net/bluearchivewiki/7/7d/Ui_Battle_Damage_3.ogg",
       ];
 
+      // SHARED SPRITE GEOMETRY
+      // Coordinates are measured from the TOP-LEFT of each complete source image,
+      // not from a crop. All current expressions share the same source dimensions
+      // and anchor because they use the same character scale and pose.
+      //
+      // The viewport anchor is the point in the 300x300 display area that the
+      // source-image anchor is aligned to. Scale 1 means 1 source pixel = 1 CSS pixel.
+      const SPRITE_LAYOUT = {
+        imageSize: { width: 1176, height: 1920 },
+        anchor: { x: 517, y: 322 },
+        viewportAnchor: { x: 0.5, y: 0.5 },
+        scale: 0.8,
+        offset: { x: 0, y: 0 },
+      };
+
+      // Add a new expression by adding its image URL here. Optional per-sprite
+      // imageSize, anchor, viewportAnchor, scale, and offset values can override
+      // the shared layout later without changing the renderer.
       const SPRITES = {
-        Idle: "https://static.wikitide.net/bluearchivewiki/d/dc/Ui_00.png",
-        Blink: "https://static.wikitide.net/bluearchivewiki/8/8d/Ui_07.png",
-        Startled01:
-          "https://static.wikitide.net/bluearchivewiki/2/23/Ui_20.png",
-        Startled02:
-          "https://static.wikitide.net/bluearchivewiki/2/23/Ui_20.png",
-        Scared: "https://static.wikitide.net/bluearchivewiki/e/eb/Ui_10.png",
-        Sigh: "https://static.wikitide.net/bluearchivewiki/6/6a/Ui_12.png",
-        Happy: "https://static.wikitide.net/bluearchivewiki/9/9e/Ui_22.png",
+        Idle: {
+          src: "https://static.wikitide.net/bluearchivewiki/d/dc/Ui_00.png",
+        },
+        Blink: {
+          src: "https://static.wikitide.net/bluearchivewiki/8/8d/Ui_07.png",
+        },
+        Startled01: {
+          src: "https://static.wikitide.net/bluearchivewiki/2/23/Ui_20.png",
+        },
+        Startled02: {
+          src: "https://static.wikitide.net/bluearchivewiki/2/23/Ui_20.png",
+        },
+        Scared: {
+          src: "https://static.wikitide.net/bluearchivewiki/e/eb/Ui_10.png",
+        },
+        Sigh: {
+          src: "https://static.wikitide.net/bluearchivewiki/6/6a/Ui_12.png",
+        },
+        Happy: {
+          src: "https://static.wikitide.net/bluearchivewiki/9/9e/Ui_22.png",
+        },
       };
 
       const HEART_SFX =
         "https://static.wikitide.net/bluearchivewiki/e/e9/SFX_Emoticon_Motion_Heart.wav";
-
-      // SPRITE CROP
-      // These are SOURCE IMAGE coordinates.
-      // Change these four values to choose the part of the PNG to display.
-      // The crop is rendered in a 300 x 300 square on the page.
-      const SPRITE_CROP = {
-        left: 178,
-        top: 80,
-        right: 478,
-        bottom: 380,
-        displayWidth: 300,
-        displayHeight: 300,
-      };
 
       let audioFiles = [...defaultAudioFiles];
       const importedFiles = new Map();
@@ -694,6 +724,7 @@
       let happyReleaseTimer = null;
       let startledToken = 0;
       let spriteAnimationTimer = null;
+      let spriteLoadToken = 0;
 
       // UI
       const startBtn = document.getElementById("startBtn");
@@ -713,6 +744,7 @@
       const audioFileInput = document.getElementById("audioFileInput");
       const clearImportedBtn = document.getElementById("clearImportedBtn");
       const sprite = document.getElementById("sprite");
+      const spriteMotion = document.getElementById("spriteMotion");
 
       // GET FRIENDLY FILE NAME
       function getVoiceName(url) {
@@ -1147,67 +1179,125 @@
       }
 
       // SPRITE SYSTEM
-      function applySpriteCrop() {
-        const container = sprite.parentElement;
+      function getSpriteLayout(name) {
+        const spriteConfig = SPRITES[name] || {};
+        const imageSize = spriteConfig.imageSize || SPRITE_LAYOUT.imageSize;
+        const anchor = spriteConfig.anchor || SPRITE_LAYOUT.anchor;
+        const viewportAnchor =
+          spriteConfig.viewportAnchor || SPRITE_LAYOUT.viewportAnchor;
+        const offset = spriteConfig.offset || SPRITE_LAYOUT.offset;
+
+        return {
+          imageSize,
+          anchor,
+          viewportAnchor,
+          scale: Number.isFinite(Number(spriteConfig.scale))
+            ? Number(spriteConfig.scale)
+            : SPRITE_LAYOUT.scale,
+          offset,
+        };
+      }
+
+      function applySpriteLayout(name = spriteState) {
+        const container = sprite.parentElement?.parentElement;
         if (!container || !sprite.naturalWidth || !sprite.naturalHeight) return;
 
-        const cropWidth = SPRITE_CROP.right - SPRITE_CROP.left;
-        const cropHeight = SPRITE_CROP.bottom - SPRITE_CROP.top;
+        const layout = getSpriteLayout(name);
+        const expectedWidth = Number(layout.imageSize.width);
+        const expectedHeight = Number(layout.imageSize.height);
+        const scale = Number(layout.scale);
 
-        if (cropWidth <= 0 || cropHeight <= 0) {
+        if (
+          !Number.isFinite(expectedWidth) ||
+          expectedWidth <= 0 ||
+          !Number.isFinite(expectedHeight) ||
+          expectedHeight <= 0 ||
+          !Number.isFinite(scale) ||
+          scale <= 0
+        ) {
           console.error(
-            "Invalid sprite crop. right/bottom must be greater than left/top.",
+            `Invalid sprite layout for "${name}". Check imageSize and scale.`,
           );
           return;
         }
 
-        // Scale the selected source crop to fit inside the square without distortion.
-        const scale = Math.min(
-          container.clientWidth / cropWidth,
-          container.clientHeight / cropHeight,
-        );
+        // Convert the configured whole-image anchor to the image's actual pixel
+        // dimensions. This also tolerates a future asset with a different resolution.
+        const sourceScaleX = sprite.naturalWidth / expectedWidth;
+        const sourceScaleY = sprite.naturalHeight / expectedHeight;
+        const anchorX = Number(layout.anchor.x) * sourceScaleX;
+        const anchorY = Number(layout.anchor.y) * sourceScaleY;
+        const viewportAnchorX =
+          container.clientWidth * Number(layout.viewportAnchor.x);
+        const viewportAnchorY =
+          container.clientHeight * Number(layout.viewportAnchor.y);
+        const offsetX = Number(layout.offset.x) || 0;
+        const offsetY = Number(layout.offset.y) || 0;
 
-        const renderedWidth = sprite.naturalWidth * scale;
-        const renderedHeight = sprite.naturalHeight * scale;
+        if (
+          !Number.isFinite(anchorX) ||
+          !Number.isFinite(anchorY) ||
+          !Number.isFinite(viewportAnchorX) ||
+          !Number.isFinite(viewportAnchorY)
+        ) {
+          console.error(`Invalid anchor configuration for sprite "${name}".`);
+          return;
+        }
 
-        // Center the selected crop in the 300 x 300 viewport.
-        const cropCenterX = (SPRITE_CROP.left + SPRITE_CROP.right) / 2;
-        const cropCenterY = (SPRITE_CROP.top + SPRITE_CROP.bottom) / 2;
-        const x = container.clientWidth / 2 - cropCenterX * scale;
-        const y = container.clientHeight / 2 - cropCenterY * scale;
-
-        sprite.style.width = `${renderedWidth}px`;
-        sprite.style.height = `${renderedHeight}px`;
-        sprite.style.left = `${x}px`;
-        sprite.style.top = `${y}px`;
-        sprite.style.setProperty("--crop-x", "0px");
-        sprite.style.setProperty("--crop-y", "0px");
+        sprite.style.width = `${sprite.naturalWidth * scale}px`;
+        sprite.style.height = `${sprite.naturalHeight * scale}px`;
+        sprite.style.left = `${viewportAnchorX - anchorX * scale + offsetX}px`;
+        sprite.style.top = `${viewportAnchorY - anchorY * scale + offsetY}px`;
       }
 
       function setSprite(name) {
-        if (!SPRITES[name]) return;
-        spriteState = name;
-        sprite.src = SPRITES[name];
-        sprite.onload = applySpriteCrop;
-        sprite.classList.remove("happy");
-        if (name === "Happy") sprite.classList.add("happy");
+        const spriteConfig = SPRITES[name];
+        if (!spriteConfig) return;
 
-        // Cached images may not fire onload again.
-        if (sprite.complete) applySpriteCrop();
+        spriteState = name;
+        const requestedSrc = spriteConfig.src;
+        const currentSrc = sprite.getAttribute("src");
+
+        // Reuse the current decoded image when two states share the same file.
+        if (
+          currentSrc === requestedSrc &&
+          sprite.complete &&
+          sprite.naturalWidth
+        ) {
+          applySpriteLayout(name);
+          return;
+        }
+
+        const loadToken = ++spriteLoadToken;
+        sprite.onload = () => {
+          if (loadToken === spriteLoadToken) applySpriteLayout(name);
+        };
+        sprite.onerror = () => {
+          if (loadToken === spriteLoadToken) {
+            console.error(
+              `Could not load sprite image for "${name}":`,
+              requestedSrc,
+            );
+          }
+        };
+        sprite.src = requestedSrc;
+
+        // Cached images may already be complete before the onload callback runs.
+        if (sprite.complete && sprite.naturalWidth) applySpriteLayout(name);
       }
 
       function clearSpriteAnimation() {
         clearTimeout(spriteAnimationTimer);
-        sprite.classList.remove("jumping", "reverse-jumping");
+        spriteMotion.classList.remove("jumping", "reverse-jumping");
       }
 
       function playSpriteAnimation(className) {
         clearSpriteAnimation();
-        // Force animation restart.
-        void sprite.offsetWidth;
-        sprite.classList.add(className);
+        // Animate the wrapper, not the image: anchor positioning remains untouched.
+        void spriteMotion.offsetWidth;
+        spriteMotion.classList.add(className);
         spriteAnimationTimer = setTimeout(() => {
-          sprite.classList.remove(className);
+          spriteMotion.classList.remove(className);
         }, 500);
       }
 
@@ -1677,13 +1767,12 @@
       });
 
       // PRELOAD SPRITES
-      Object.values(SPRITES).forEach((url) => {
+      Object.values(SPRITES).forEach(({ src }) => {
         const img = new Image();
-        img.src = url;
+        img.src = src;
       });
 
-      window.addEventListener("resize", applySpriteCrop);
-      sprite.addEventListener("load", applySpriteCrop);
+      window.addEventListener("resize", () => applySpriteLayout());
 
       createVoiceList();
       renderHistory();
